@@ -55,6 +55,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
         this._flyCount = 0;
         this._flights = [];
         this._lineGen = 0;
+        this.keepPrinted = false;
         this._colorRanges = typeof options.colorRanges === 'function'
             ? options.colorRanges
             : () => [];
@@ -62,7 +63,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
 
     onLineChange(activeIdx, line) {
         this._lineGen += 1;
-        this.recallPrinted();
+        if (!this.keepPrinted) this.recallPrinted();
         super.onLineChange(activeIdx, line);
     }
 
@@ -96,7 +97,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
 
     printChar(item, generation = this._lineGen) {
         if (generation !== this._lineGen) return;
-        if (this._flyCount > 40) return;
+        if (this._flyCount > (this.keepPrinted ? 200 : 40)) return;
         const list = this._caseMap && this._caseMap.get(item.firstCh);
         const cell = list && list[0];
         const target = item.el;
@@ -240,19 +241,23 @@ export const mountLetterpress = (container, ctx, folium) => {
         const list = Array.isArray(lines) ? lines : [];
         const first = list[0] || {};
         const last = list[list.length - 1] || {};
+        const song = ctx.song || {};
         return [
-            list.length,
+            song.id || song.name || '',
             first.fullText || first.text || '',
-            last.fullText || last.text || '',
             first.startTime ?? first.t ?? '',
-            last.endTime ?? '',
         ].join('|');
     };
     let lastLyricsKey = lyricsKey(ctx.lines);
 
+    let wasKeepingPrinted = false;
     const applySettings = () => {
         const settings = ctx.getSettings();
         const scale = Number(settings.fontScale);
+        const keeping = settings.accumulate === true;
+        if (wasKeepingPrinted && !keeping) viz.recallPrinted();
+        wasKeepingPrinted = keeping;
+        viz.keepPrinted = keeping;
         viz.onApplySettings({
             fontSize: Number.isFinite(scale) ? scale : 1,
             showTranslation: settings.showTranslation !== false,

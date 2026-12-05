@@ -21,6 +21,16 @@ const settings = [
         description: { 'zh-CN': '在正文下方显示翻译行。', en: 'Show the translation under the main lyric.' },
         defaultValue: true,
     },
+    {
+        key: 'accumulate',
+        type: 'boolean',
+        label: { 'zh-CN': '累积字模', en: 'Keep printed type' },
+        description: {
+            'zh-CN': '换句时不清空上一句的字模，新的字模继续叠加上去。',
+            en: 'Keep the previous line\'s printed type on the paper and keep stacking the next line on top.',
+        },
+        defaultValue: false,
+    },
 ];
 
 /** @param {import('../../mods/folium').FoliumClientApi} folium */
