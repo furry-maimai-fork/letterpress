@@ -125,14 +125,15 @@ class FoliumLetterpress extends LetterpressVisualizer {
         if (to.width < 1 || to.height < 1) to = target.getBoundingClientRect();
         if (from.width < 1 || from.height < 1 || to.width < 1 || to.height < 1) return;
 
+        const label = String(target.textContent || '').trim() || item.firstCh;
         const fly = document.createElement('span');
         fly.className = 'lp-fly';
-        fly.textContent = item.firstCh;
+        fly.textContent = label;
         fly.style.left = from.left + 'px';
         fly.style.top = from.top + 'px';
         fly.style.width = from.width + 'px';
         fly.style.height = from.height + 'px';
-        fly.style.fontSize = Math.max(12, Math.min(34, from.height * 0.62)).toFixed(0) + 'px';
+        fly.style.fontSize = Math.max(9, Math.min(34, from.height * 0.62 / Math.max(1, Math.sqrt([...label].length)))).toFixed(0) + 'px';
         const keywordColor = this.colorOf(item);
         if (keywordColor) {
             fly.style.color = keywordColor;
