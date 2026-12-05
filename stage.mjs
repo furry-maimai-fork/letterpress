@@ -98,7 +98,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
 
     printChar(item, generation = this._lineGen) {
         if (generation !== this._lineGen) return;
-        if (this._flyCount > (this.keepPrinted ? 200 : 40)) return;
+        if (this._flyCount > 200) return;
         const list = this._caseMap && this._caseMap.get(item.firstCh);
         const cell = list && list[0];
         const target = item.el;
@@ -118,8 +118,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
             }
             item._printTry = 0;
         }
-        if (!cell) return;
-        const from = cell.getBoundingClientRect();
+        const from = cell ? cell.getBoundingClientRect() : target.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(target);
         let to = range.getBoundingClientRect();
@@ -169,7 +168,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
         const dy = centerY - (from.top + from.height / 2);
         const sx = to.width / Math.max(1, from.width);
         const sy = to.height / Math.max(1, from.height);
-        const scale = Math.max(0.3, Math.min(sx, sy) * 0.92);
+        const scale = Math.max(0.3, Math.min(sx, sy));
         const rot = (Math.random() * 16 - 8).toFixed(1);
         const finalTransform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${scale})`;
         const anim = fly.animate([
