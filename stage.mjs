@@ -154,16 +154,15 @@ class FoliumLetterpress extends LetterpressVisualizer {
              * 印刷字模不按歌词原位排成一行，而是散在纸面中央的 5 列字盘里：
              * 字模按唱到的顺序依次落进格子，读起来仍是左到右、上到下。
              */
-            const cols = Math.min(5, Math.max(2, total));
-            const rows = Math.max(1, Math.ceil(total / cols));
+            const cols = 5;
             const col = index % cols;
             const row = Math.floor(index / cols);
             const left = paperRect.left + paperRect.width * 0.12;
             const top = paperRect.top + paperRect.height * 0.24;
             const areaW = paperRect.width * 0.76;
-            const areaH = paperRect.height * 0.48;
+            const rowH = paperRect.height * 0.16;
             centerX = left + areaW * ((col + 0.5) / cols);
-            centerY = top + areaH * ((row + 0.5) / rows);
+            centerY = top + rowH * row + rowH * 0.5;
         }
         const dx = centerX - (from.left + from.width / 2);
         const dy = centerY - (from.top + from.height / 2);
