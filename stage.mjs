@@ -12,7 +12,7 @@ const EXTRA_CSS = "\n.lp-mod-root {\n    position: absolute;\n    inset: 0;\n   
 
 let installed = false;
 
-const FLY_CSS = '\n.lp-fly {\n    position: fixed;\n    z-index: 9999;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    background: #1b1b1f;\n    color: #ffd166;\n    border: 1px solid rgba(255, 209, 102, 0.55);\n    border-radius: 2px;\n    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);\n    font-weight: 900;\n    pointer-events: none;\n    will-change: transform;\n}\n.lp-char.lp-printed {\n    animation: lp-print-flash 0.38s ease-out;\n}\n@keyframes lp-print-flash {\n    0% { filter: brightness(2.4); }\n    100% { filter: none; }\n}\n';
+const FLY_CSS = "\n.lp-fly {\n    position: fixed;\n    z-index: 9999;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    background: #1b1b1f;\n    color: #ffd166;\n    border: 1px solid rgba(255, 209, 102, 0.55);\n    border-radius: 2px;\n    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);\n    font-weight: 900;\n    pointer-events: none;\n    will-change: transform;\n    transform-origin: center;\n}\n.lp-char.lp-printing {\n    opacity: 0 !important;\n}\n.lp-char.lp-keyword {\n    color: var(--lp-keyword-color) !important;\n}\n.lp-fly.lp-fly-landed {\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);\n}\n.lp-char.lp-printed {\n    animation: lp-print-flash 0.38s ease-out;\n}\n@keyframes lp-print-flash {\n    0% { filter: brightness(2.4); }\n    100% { filter: none; }\n}\n";
 
 const install = () => {
     if (installed) return;
@@ -50,31 +50,59 @@ const toAriaLines = (lines) => (Array.isArray(lines) ? lines : []).map((line) =>
 
 
 class FoliumLetterpress extends LetterpressVisualizer {
-    constructor(root) {
-        super(root);
+    constructor(root, options = {}) {
+        super(root, options);
         this._flyCount = 0;
+        this._flights = [];
+        this._colorRanges = typeof options.colorRanges === 'function'
+            ? options.colorRanges
+            : () => [];
     }
 
-    onUpdate(timeMs) {
-        const items = this._charItems || [];
-        const before = items.map((item) => item.state);
-        super.onUpdate(timeMs);
-        for (let i = 0; i < items.length; i += 1) {
-            const item = items[i];
-            if (before[i] !== 1 && item.state === 1 && !item.isSpace && item.firstCh) {
-                this.printChar(item);
-            }
+    onLineChange(activeIdx, line) {
+        this.recallPrinted();
+        super.onLineChange(activeIdx, line);
+    }
+
+    renderLine(line, slot) {
+        super.renderLine(line, slot);
+        this.applyKeywordColors(line);
+    }
+
+    applyKeywordColors(line) {
+        const text = String(line.original || line.text || '');
+        if (!text) return;
+        const ranges = this._colorRanges(text) || [];
+        if (!ranges.length) return;
+        let offset = 0;
+        for (const el of this.charEls) {
+            const value = el.textContent || '';
+            const startOffset = offset;
+            const endOffset = offset + value.length;
+            offset = endOffset;
+            const range = ranges.find((item) => item.startOffset < endOffset && item.endOffset > startOffset);
+            if (!range || !range.color) continue;
+            el.style.setProperty('--lp-keyword-color', range.color);
+            el.classList.add('lp-keyword');
         }
     }
 
+    colorOf(item) {
+        if (!item || !item.el) return '';
+        return item.el.style.getPropertyValue('--lp-keyword-color').trim();
+    }
+
     printChar(item) {
-        if (this._flyCount > 8) return;
+        if (this._flyCount > 40) return;
         const list = this._caseMap && this._caseMap.get(item.firstCh);
         const cell = list && list[0];
         const target = item.el;
         if (!cell || !target || !target.isConnected) return;
         const from = cell.getBoundingClientRect();
-        const to = target.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        let to = range.getBoundingClientRect();
+        if (to.width < 1 || to.height < 1) to = target.getBoundingClientRect();
         if (from.width < 1 || from.height < 1 || to.width < 1 || to.height < 1) return;
 
         const fly = document.createElement('span');
@@ -85,23 +113,82 @@ class FoliumLetterpress extends LetterpressVisualizer {
         fly.style.width = from.width + 'px';
         fly.style.height = from.height + 'px';
         fly.style.fontSize = Math.max(12, Math.min(34, from.height * 0.62)).toFixed(0) + 'px';
+        const keywordColor = this.colorOf(item);
+        if (keywordColor) {
+            fly.style.color = keywordColor;
+            fly.style.borderColor = keywordColor;
+        }
         document.body.appendChild(fly);
+        target.classList.add('lp-printing');
         this._flyCount += 1;
 
-        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-        const scale = Math.max(0.7, Math.min(1.25, to.height / Math.max(12, from.height)));
+        const index = this._charItems ? this._charItems.indexOf(item) : 0;
+        const total = this._charItems ? this._charItems.length : 1;
+        const paperEl = target.closest('.lp-paper');
+        const paperRect = paperEl ? paperEl.getBoundingClientRect() : null;
+        let centerX = to.left + to.width / 2;
+        let centerY = to.top + to.height / 2;
+        if (paperRect && paperRect.width > 80 && paperRect.height > 80) {
+            /*
+             * 印刷字模不按歌词原位排成一行，而是散在纸面中央的 5 列字盘里：
+             * 字模按唱到的顺序依次落进格子，读起来仍是左到右、上到下。
+             */
+            const cols = Math.min(5, Math.max(2, total));
+            const rows = Math.max(1, Math.ceil(total / cols));
+            const col = index % cols;
+            const row = Math.floor(index / cols);
+            const left = paperRect.left + paperRect.width * 0.12;
+            const top = paperRect.top + paperRect.height * 0.24;
+            const areaW = paperRect.width * 0.76;
+            const areaH = paperRect.height * 0.48;
+            centerX = left + areaW * ((col + 0.5) / cols);
+            centerY = top + areaH * ((row + 0.5) / rows);
+        }
+        const dx = centerX - (from.left + from.width / 2);
+        const dy = centerY - (from.top + from.height / 2);
+        const sx = to.width / Math.max(1, from.width);
+        const sy = to.height / Math.max(1, from.height);
+        const scale = Math.max(0.3, Math.min(sx, sy) * 0.92);
         const rot = (Math.random() * 16 - 8).toFixed(1);
+        const finalTransform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${scale})`;
         const anim = fly.animate([
             { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
-            { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${scale})`, opacity: 1 },
-        ], { duration: 340, easing: 'cubic-bezier(.2,.75,.15,1)' });
+            { transform: finalTransform, opacity: 1 },
+        ], { duration: 340, easing: 'cubic-bezier(.2,.75,.15,1)', fill: 'forwards' });
+
+        const record = { fly, target, finalTransform };
+        this._flights.push(record);
         anim.onfinish = () => {
-            fly.remove();
-            this._flyCount = Math.max(0, this._flyCount - 1);
-            target.classList.add('lp-printed');
-            setTimeout(() => target.classList.remove('lp-printed'), 420);
+            fly.classList.add('lp-fly-landed');
         };
+    }
+
+    recallPrinted() {
+        for (const record of this._flights) {
+            const { fly, target, finalTransform } = record;
+            target?.classList.remove('lp-printing');
+            if (!fly || !fly.isConnected) continue;
+            fly.getAnimations().forEach((animation) => animation.cancel());
+            const back = fly.animate([
+                { transform: finalTransform, opacity: 1 },
+                { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 0.8 },
+            ], { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)' });
+            back.onfinish = () => fly.remove();
+        }
+        this._flights = [];
+        this._flyCount = 0;
+    }
+
+    onUpdate(timeMs) {
+        const items = this._charItems || [];
+        const before = items.map((item) => item.state);
+        super.onUpdate(timeMs);
+        for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            if (before[i] < 1 && item.state >= 1 && !item.isSpace && item.firstCh) {
+                this.printChar(item);
+            }
+        }
     }
 }
 
@@ -115,7 +202,14 @@ export const mountLetterpress = (container, ctx, folium) => {
     root.style.setProperty('--vis-font-family', folium.theme.resolveFontStack(theme));
     root.style.setProperty('--app-font-family', folium.theme.resolveFontStack(theme));
 
-    const viz = new FoliumLetterpress(root);
+    const colorRanges = (text) => {
+        try {
+            return folium.lyrics.buildWordColorRanges(text, ctx.getTheme().wordColors || []);
+        } catch {
+            return [];
+        }
+    };
+    const viz = new FoliumLetterpress(root, { colorRanges });
     viz.init();
     viz.setLyrics(toAriaLines(ctx.lines), {});
 

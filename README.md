@@ -5,7 +5,7 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 ![活字](preview.jpg)
 
 - 模组 id：`letterpress`
-- 版本：1.1.0
+- 版本：1.1.1
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs` + `stage.mjs`（Aria 原版排版/纸页逻辑）+ `letterpress-bundle.mjs`（原版 LetterpressVisualizer 打包）
@@ -14,7 +14,8 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 ## 功能
 
 - **金属字盘**：把当前歌词用到的字铸成反字铅字铺满舞台。
-- **字模飞印**：唱到哪个字，字盘里对应的那枚铅字会飞到歌词位置，压印后字符亮起。
+- **字模飞印**：唱到哪个字，字盘里对应的那枚铅字会飞到纸面上并留在那里；字模散在纸面中央的字盘格里，不按歌词原位排成一行，下一句时飞回背景字盘。
+- **关键词着色**：关键词的字模和字面使用关键词配色。
 - **A/B 双纸页**：换段时用两张纸页交叉淡入淡出，中间不留黑场；纸色按段落类型（主歌 / 副歌 / 间奏 / 尾奏）轮换。
 - **逐字上墨**：当前句用 `--reveal` 遮罩按逐字时间推进；已唱的字保持满墨。
 - **巨物压印**：每段取一个关键词，放大压在纸面上，随段落更换。
