@@ -54,12 +54,14 @@ class FoliumLetterpress extends LetterpressVisualizer {
         super(root, options);
         this._flyCount = 0;
         this._flights = [];
+        this._lineGen = 0;
         this._colorRanges = typeof options.colorRanges === 'function'
             ? options.colorRanges
             : () => [];
     }
 
     onLineChange(activeIdx, line) {
+        this._lineGen += 1;
         this.recallPrinted();
         super.onLineChange(activeIdx, line);
     }
@@ -92,7 +94,8 @@ class FoliumLetterpress extends LetterpressVisualizer {
         return item.el.style.getPropertyValue('--lp-keyword-color').trim();
     }
 
-    printChar(item) {
+    printChar(item, generation = this._lineGen) {
+        if (generation !== this._lineGen) return;
         if (this._flyCount > 40) return;
         const list = this._caseMap && this._caseMap.get(item.firstCh);
         const cell = list && list[0];
@@ -104,7 +107,9 @@ class FoliumLetterpress extends LetterpressVisualizer {
                 item._printTry = (item._printTry || 0) + 1;
                 if (item._printTry < 24) {
                     setTimeout(() => {
-                        if (item.state >= 1 && target.isConnected) this.printChar(item);
+                        if (generation === this._lineGen && item.state >= 1 && target.isConnected) {
+                            this.printChar(item, generation);
+                        }
                     }, 60);
                 }
                 return;
@@ -196,12 +201,13 @@ class FoliumLetterpress extends LetterpressVisualizer {
 
     onUpdate(timeMs) {
         const items = this._charItems || [];
+        const generation = this._lineGen;
         const before = items.map((item) => item.state);
         super.onUpdate(timeMs);
         for (let i = 0; i < items.length; i += 1) {
             const item = items[i];
             if (before[i] < 1 && item.state >= 1 && !item.isSpace && item.firstCh) {
-                this.printChar(item);
+                this.printChar(item, generation);
             }
         }
     }
@@ -230,6 +236,20 @@ export const mountLetterpress = (container, ctx, folium) => {
     viz.init();
     viz.setLyrics(toAriaLines(ctx.lines), {});
 
+    const lyricsKey = (lines) => {
+        const list = Array.isArray(lines) ? lines : [];
+        const first = list[0] || {};
+        const last = list[list.length - 1] || {};
+        return [
+            list.length,
+            first.fullText || first.text || '',
+            last.fullText || last.text || '',
+            first.startTime ?? first.t ?? '',
+            last.endTime ?? '',
+        ].join('|');
+    };
+    let lastLyricsKey = lyricsKey(ctx.lines);
+
     const applySettings = () => {
         const settings = ctx.getSettings();
         const scale = Number(settings.fontScale);
@@ -244,6 +264,13 @@ export const mountLetterpress = (container, ctx, folium) => {
     ctx.onResize(() => viz.handleResize());
     ctx.onFrame(() => viz.update(ctx.lyricTime.get()));
     ctx.onChange(() => {
+        const nextLines = ctx.lines;
+        const nextLyricsKey = lyricsKey(nextLines);
+        if (nextLyricsKey !== lastLyricsKey) {
+            lastLyricsKey = nextLyricsKey;
+            viz.recallPrinted();
+            viz.setLyrics(toAriaLines(nextLines), {});
+        }
         applySettings();
         const nextTheme = ctx.getTheme();
         const nextFont = folium.theme.resolveFontStack(nextTheme);
