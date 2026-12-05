@@ -56,6 +56,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
         this._flights = [];
         this._lineGen = 0;
         this.keepPrinted = false;
+        this.scatter = false;
         this._colorRanges = typeof options.colorRanges === 'function'
             ? options.colorRanges
             : () => [];
@@ -149,7 +150,7 @@ class FoliumLetterpress extends LetterpressVisualizer {
         const paperRect = paperEl ? paperEl.getBoundingClientRect() : null;
         let centerX = to.left + to.width / 2;
         let centerY = to.top + to.height / 2;
-        if (paperRect && paperRect.width > 80 && paperRect.height > 80) {
+        if (this.scatter && paperRect && paperRect.width > 80 && paperRect.height > 80) {
             /*
              * 印刷字模不按歌词原位排成一行，而是散在纸面中央的 5 列字盘里：
              * 字模按唱到的顺序依次落进格子，读起来仍是左到右、上到下。
@@ -254,6 +255,7 @@ export const mountLetterpress = (container, ctx, folium) => {
         const settings = ctx.getSettings();
         const scale = Number(settings.fontScale);
         const keeping = settings.accumulate === true;
+        viz.scatter = settings.scatter === true;
         if (wasKeepingPrinted && !keeping) viz.recallPrinted();
         wasKeepingPrinted = keeping;
         viz.keepPrinted = keeping;

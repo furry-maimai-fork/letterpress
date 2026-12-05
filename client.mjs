@@ -31,6 +31,16 @@ const settings = [
         },
         defaultValue: false,
     },
+    {
+        key: 'scatter',
+        type: 'boolean',
+        label: { 'zh-CN': '字模散列', en: 'Scatter type' },
+        description: {
+            'zh-CN': '打开后字模散在纸面字盘格里；关闭时严格落在对应字符上。',
+            en: 'When on, the type is scattered across the paper tray; when off, each block lands exactly on its character.',
+        },
+        defaultValue: false,
+    },
 ];
 
 /** @param {import('../../mods/folium').FoliumClientApi} folium */

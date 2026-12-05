@@ -5,7 +5,7 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 ![活字](preview.jpg)
 
 - 模组 id：`letterpress`
-- 版本：1.1.5
+- 版本：1.1.6
 - 作者：furry-maimai-fork（https://github.com/furry-maimai-fork）
 - 权限：无。纯 client 渲染端，不联网、不读写宿主数据。
 - 入口：`client.mjs` + `stage.mjs`（Aria 原版排版/纸页逻辑）+ `letterpress-bundle.mjs`（原版 LetterpressVisualizer 打包）
@@ -22,7 +22,7 @@ Folia / Folium 的「活字印刷」歌词样式：把 Aria 的 LetterpressVisua
 - **巨物压印**：每段取一个关键词，放大压在纸面上，随段落更换。
 - **30 种版式**：非对称、大留白、电影宽幅、角落构图、斜置等，按段序确定性轮换。
 - **翻译行**：有翻译时显示在正文下方，可关。
-- **设置**：字号、显示翻译、累积字模（换句时不清空上一句，继续叠加）。
+- **设置**：字号、显示翻译、累积字模（换句时不清空上一句，继续叠加）、字模散列（默认关，严格落在对应字符上）。
 
 ## 安装
 
