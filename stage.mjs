@@ -12,11 +12,13 @@ const EXTRA_CSS = "\n.lp-mod-root {\n    position: absolute;\n    inset: 0;\n   
 
 let installed = false;
 
+const FLY_CSS = '\n.lp-fly {\n    position: fixed;\n    z-index: 9999;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    background: #1b1b1f;\n    color: #ffd166;\n    border: 1px solid rgba(255, 209, 102, 0.55);\n    border-radius: 2px;\n    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);\n    font-weight: 900;\n    pointer-events: none;\n    will-change: transform;\n}\n.lp-char.lp-printed {\n    animation: lp-print-flash 0.38s ease-out;\n}\n@keyframes lp-print-flash {\n    0% { filter: brightness(2.4); }\n    100% { filter: none; }\n}\n';
+
 const install = () => {
     if (installed) return;
     installed = true;
     const style = document.createElement('style');
-    style.textContent = CSS + EXTRA_CSS;
+    style.textContent = CSS + EXTRA_CSS + FLY_CSS;
     document.head.appendChild(style);
 };
 
@@ -46,6 +48,63 @@ const toAriaLines = (lines) => (Array.isArray(lines) ? lines : []).map((line) =>
     };
 });
 
+
+class FoliumLetterpress extends LetterpressVisualizer {
+    constructor(root) {
+        super(root);
+        this._flyCount = 0;
+    }
+
+    onUpdate(timeMs) {
+        const items = this._charItems || [];
+        const before = items.map((item) => item.state);
+        super.onUpdate(timeMs);
+        for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            if (before[i] !== 1 && item.state === 1 && !item.isSpace && item.firstCh) {
+                this.printChar(item);
+            }
+        }
+    }
+
+    printChar(item) {
+        if (this._flyCount > 8) return;
+        const list = this._caseMap && this._caseMap.get(item.firstCh);
+        const cell = list && list[0];
+        const target = item.el;
+        if (!cell || !target || !target.isConnected) return;
+        const from = cell.getBoundingClientRect();
+        const to = target.getBoundingClientRect();
+        if (from.width < 1 || from.height < 1 || to.width < 1 || to.height < 1) return;
+
+        const fly = document.createElement('span');
+        fly.className = 'lp-fly';
+        fly.textContent = item.firstCh;
+        fly.style.left = from.left + 'px';
+        fly.style.top = from.top + 'px';
+        fly.style.width = from.width + 'px';
+        fly.style.height = from.height + 'px';
+        fly.style.fontSize = Math.max(12, Math.min(34, from.height * 0.62)).toFixed(0) + 'px';
+        document.body.appendChild(fly);
+        this._flyCount += 1;
+
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+        const scale = Math.max(0.7, Math.min(1.25, to.height / Math.max(12, from.height)));
+        const rot = (Math.random() * 16 - 8).toFixed(1);
+        const anim = fly.animate([
+            { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
+            { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${scale})`, opacity: 1 },
+        ], { duration: 340, easing: 'cubic-bezier(.2,.75,.15,1)' });
+        anim.onfinish = () => {
+            fly.remove();
+            this._flyCount = Math.max(0, this._flyCount - 1);
+            target.classList.add('lp-printed');
+            setTimeout(() => target.classList.remove('lp-printed'), 420);
+        };
+    }
+}
+
 export const mountLetterpress = (container, ctx, folium) => {
     install();
     const root = document.createElement('div');
@@ -56,7 +115,7 @@ export const mountLetterpress = (container, ctx, folium) => {
     root.style.setProperty('--vis-font-family', folium.theme.resolveFontStack(theme));
     root.style.setProperty('--app-font-family', folium.theme.resolveFontStack(theme));
 
-    const viz = new LetterpressVisualizer(root);
+    const viz = new FoliumLetterpress(root);
     viz.init();
     viz.setLyrics(toAriaLines(ctx.lines), {});
 

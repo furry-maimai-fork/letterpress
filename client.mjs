@@ -27,7 +27,7 @@ const settings = [
 export default function activate(folium) {
     folium.registries.visualizers.register({
         id: 'letterpress',
-        label: { 'zh-CN': '活字', en: 'Letterpress' },
+        label: { 'zh-CN': '活字印刷', en: 'Letterpress' },
         order: 62,
         mount: (container, ctx) => mountLetterpress(container, ctx, folium),
         settings,
