@@ -97,7 +97,21 @@ class FoliumLetterpress extends LetterpressVisualizer {
         const list = this._caseMap && this._caseMap.get(item.firstCh);
         const cell = list && list[0];
         const target = item.el;
-        if (!cell || !target || !target.isConnected) return;
+        if (!target || !target.isConnected) return;
+        const paper = target.closest('.lp-paper');
+        if (paper) {
+            if (!paper.classList.contains('is-active')) {
+                item._printTry = (item._printTry || 0) + 1;
+                if (item._printTry < 24) {
+                    setTimeout(() => {
+                        if (item.state >= 1 && target.isConnected) this.printChar(item);
+                    }, 60);
+                }
+                return;
+            }
+            item._printTry = 0;
+        }
+        if (!cell) return;
         const from = cell.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(target);
@@ -118,7 +132,8 @@ class FoliumLetterpress extends LetterpressVisualizer {
             fly.style.color = keywordColor;
             fly.style.borderColor = keywordColor;
         }
-        document.body.appendChild(fly);
+        fly.style.fontFamily = getComputedStyle(this.viewContainer).fontFamily;
+        this.viewContainer.appendChild(fly);
         target.classList.add('lp-printing');
         this._flyCount += 1;
 
@@ -199,8 +214,10 @@ export const mountLetterpress = (container, ctx, folium) => {
     container.appendChild(root);
 
     const theme = ctx.getTheme();
-    root.style.setProperty('--vis-font-family', folium.theme.resolveFontStack(theme));
-    root.style.setProperty('--app-font-family', folium.theme.resolveFontStack(theme));
+    const fontStack = folium.theme.resolveFontStack(theme);
+    root.style.fontFamily = fontStack;
+    root.style.setProperty('--vis-font-family', fontStack);
+    root.style.setProperty('--app-font-family', fontStack);
 
     const colorRanges = (text) => {
         try {
@@ -229,8 +246,10 @@ export const mountLetterpress = (container, ctx, folium) => {
     ctx.onChange(() => {
         applySettings();
         const nextTheme = ctx.getTheme();
-        root.style.setProperty('--vis-font-family', folium.theme.resolveFontStack(nextTheme));
-        root.style.setProperty('--app-font-family', folium.theme.resolveFontStack(nextTheme));
+        const nextFont = folium.theme.resolveFontStack(nextTheme);
+        root.style.fontFamily = nextFont;
+        root.style.setProperty('--vis-font-family', nextFont);
+        root.style.setProperty('--app-font-family', nextFont);
     });
 
     return () => {
